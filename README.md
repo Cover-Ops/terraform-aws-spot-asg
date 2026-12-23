@@ -54,14 +54,14 @@ Full example: [`examples/basic`](examples/basic).
 | `ami_id` | AMI for the instances. null uses the latest Amazon Linux 2023 from ami_ssm_parameter. | `null` |
 | `ami_ssm_parameter` | Public SSM parameter holding the AMI ID when ami_id is null. The default is Amazon Linux 2023 for Graviton (arm64). | `/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64` |
 | `root_device_name` | Root device name of the AMI (Amazon Linux 2023: /dev/xvda). | `/dev/xvda` |
-| `root_volume_gb` | Size of each instance's encrypted gp3 root volume, in GB. | `20` |
+| `root_volume_gb` | Size of each instance's encrypted gp3 root volume, in GB. Must be at least as big as the AMI's snapshot (Amazon Linux 2023: 8 GB). | `20` |
 | `user_data` | Startup script for the instances (plain text; the kit base64-encodes it). null for none. | `null` |
 | `instance_profile_name` | IAM instance profile for the instances, e.g. one with AmazonSSMManagedInstanceCore. null for none. | `null` |
 | `target_group_arns` | Load balancer target groups to register the instances in. Health checks then come from the load balancer. | `[]` |
 | `min_size` | Fewest instances. | `1` |
 | `max_size` | Most instances. Caps the cost. | `3` |
-| `desired_capacity` | Instances at first apply. Later changes by scaling policies are kept. | `1` |
-| `on_demand_base_capacity` | Instances that are always on-demand (never interrupted). The rest follow on_demand_percentage_above_base. | `1` |
+| `desired_capacity` | Instances at first apply. Must be between min_size and max_size. Later changes by scaling policies are kept. | `1` |
+| `on_demand_base_capacity` | Instances that are always on-demand (never interrupted), at most max_size. The rest follow on_demand_percentage_above_base. | `1` |
 | `on_demand_percentage_above_base` | Percent of instances above the base that are on-demand. 0 means all of them are Spot. | `0` |
 | `spot_allocation_strategy` | How Spot instances are picked: capacity-optimized (pools least likely to be interrupted) or price-capacity-optimized (also weighs price). | `capacity-optimized` |
 | `extra_tags` | More tags to add to everything this kit creates. | `{}` |
@@ -76,6 +76,8 @@ Destroy **terminates every instance in the group** and deletes their root volume
 - Add scaling policies to `autoscaling_group_name` (e.g. target tracking on CPU); `desired_capacity` changes they make are kept on the next apply.
 - Changing the launch template starts a rolling instance refresh (50% stay healthy).
 - On-demand instances follow the order of `instance_types`; put your preferred type first.
+- Sizes are checked before anything is created: `min_size <= desired_capacity <= max_size` and `on_demand_base_capacity <= max_size`, so a typo fails the plan instead of the apply.
+- `terraform test` checks the launch template's defaults, the mixed instances policy and the size guard offline, with a mocked provider and no AWS account.
 
 ## Support
 Open an issue on GitHub. Want Coverops engineers to apply it for you? See the setup service on marketplace.coverops.dev.

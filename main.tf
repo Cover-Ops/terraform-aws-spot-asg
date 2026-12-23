@@ -116,5 +116,17 @@ resource "aws_autoscaling_group" "this" {
 
   lifecycle {
     ignore_changes = [desired_capacity] # scaling policies own it after the first apply
+
+    # Caught here, not in a variable validation, because cross-variable conditions need Terraform
+    # 1.9 and this kit supports 1.6. Without it AWS rejects the group halfway through the apply.
+    precondition {
+      condition     = var.min_size <= var.max_size && var.desired_capacity >= var.min_size && var.desired_capacity <= var.max_size
+      error_message = "Sizes must satisfy min_size <= desired_capacity <= max_size (got ${var.min_size}, ${var.desired_capacity}, ${var.max_size})."
+    }
+
+    precondition {
+      condition     = var.on_demand_base_capacity <= var.max_size
+      error_message = "on_demand_base_capacity (${var.on_demand_base_capacity}) cannot exceed max_size (${var.max_size}); the group would be all on-demand and could not grow."
+    }
   }
 }

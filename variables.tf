@@ -81,9 +81,13 @@ variable "root_device_name" {
 }
 
 variable "root_volume_gb" {
-  description = "Size of each instance's encrypted gp3 root volume, in GB."
+  description = "Size of each instance's encrypted gp3 root volume, in GB. Must be at least as big as the AMI's snapshot (Amazon Linux 2023: 8 GB)."
   type        = number
   default     = 20
+  validation {
+    condition     = var.root_volume_gb >= 8 && var.root_volume_gb <= 16384
+    error_message = "Use 8 to 16384 GB. Smaller than the AMI's snapshot and no instance starts."
+  }
 }
 
 variable "user_data" {
@@ -108,24 +112,40 @@ variable "min_size" {
   description = "Fewest instances."
   type        = number
   default     = 1
+  validation {
+    condition     = var.min_size >= 0
+    error_message = "Use 0 or more."
+  }
 }
 
 variable "max_size" {
   description = "Most instances. Caps the cost."
   type        = number
   default     = 3
+  validation {
+    condition     = var.max_size >= 1
+    error_message = "Use 1 or more, or the group can never start an instance."
+  }
 }
 
 variable "desired_capacity" {
-  description = "Instances at first apply. Later changes by scaling policies are kept."
+  description = "Instances at first apply. Must be between min_size and max_size. Later changes by scaling policies are kept."
   type        = number
   default     = 1
+  validation {
+    condition     = var.desired_capacity >= 0
+    error_message = "Use 0 or more."
+  }
 }
 
 variable "on_demand_base_capacity" {
-  description = "Instances that are always on-demand (never interrupted). The rest follow on_demand_percentage_above_base."
+  description = "Instances that are always on-demand (never interrupted), at most max_size. The rest follow on_demand_percentage_above_base."
   type        = number
   default     = 1
+  validation {
+    condition     = var.on_demand_base_capacity >= 0
+    error_message = "Use 0 or more."
+  }
 }
 
 variable "on_demand_percentage_above_base" {
